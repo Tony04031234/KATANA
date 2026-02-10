@@ -13,15 +13,13 @@ return [
     |
     */
 
-    'paths' => ['api/*'],
+    'paths' => ['api/*', 'js/*'],
 
     'allowed_methods' => ['GET', 'POST', 'OPTIONS'],
 
-    'allowed_origins' => [],
+    'allowed_origins' => ['*'],
 
-    'allowed_origins_patterns' => [
-        '#https?://.*\.myshopify\.com$#',
-    ],
+    'allowed_origins_patterns' => [],
 
     'allowed_headers' => ['Content-Type', 'Accept', 'Origin', 'X-Requested-With'],
 

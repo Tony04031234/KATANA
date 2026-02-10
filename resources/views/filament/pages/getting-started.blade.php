@@ -88,24 +88,48 @@
 
         {{-- ═══ CLIENT / MERCHANT GUIDE ═══ --}}
         <h2><span class="badge badge-client">Client</span> Shopify Installation</h2>
-        <p>Give these instructions to each merchant (store owner) after you've added them in the admin panel:</p>
+        <p>Give these instructions to each merchant (store owner) after you've added them in the admin panel.</p>
+
+        <h3>Method 1 — Theme Editor (Recommended, works on ALL Shopify plans)</h3>
 
         <div class="step-card">
-            <div class="step-title"><span class="step-num">1</span> Go to Shopify Admin</div>
-            <p>Log in to the Shopify store admin panel at <code>https://YOUR-STORE.myshopify.com/admin</code></p>
+            <div class="step-title"><span class="step-num">1</span> Open the Theme Editor</div>
+            <p>In Shopify Admin, go to <strong>Online Store → Themes → Customize</strong></p>
         </div>
 
         <div class="step-card">
-            <div class="step-title"><span class="step-num">2</span> Navigate to Checkout Settings</div>
-            <p>Go to <strong>Settings → Checkout → Order status page</strong></p>
-            <p>Scroll down to <strong>"Additional scripts"</strong> (also called "Order status page scripts")</p>
+            <div class="step-title"><span class="step-num">2</span> Navigate to the Thank You page</div>
+            <p>At the <strong>top of the editor</strong>, click the page selector dropdown (it says "Home page" by default).</p>
+            <p>Select <strong>Checkout and accounts → Thank you</strong></p>
         </div>
 
         <div class="step-card">
-            <div class="step-title"><span class="step-num">3</span> Paste the KATANA Script</div>
-            <p>Copy and paste this code into the "Additional scripts" box:</p>
-            <pre><code>&lt;script src="{{ url('/js/katana-loader.js') }}" defer&gt;&lt;/script&gt;</code></pre>
-            <p>Click <strong>Save</strong>. That's it — the popup will now appear on the order confirmation page for every new order.</p>
+            <div class="step-title"><span class="step-num">3</span> Add a Custom Liquid section</div>
+            <p>In the left sidebar, click <strong>"Add section"</strong>, then choose <strong>"Custom Liquid"</strong>.</p>
+        </div>
+
+        <div class="step-card">
+            <div class="step-title"><span class="step-num">4</span> Paste the KATANA code</div>
+            <p>Paste this code into the Custom Liquid box:</p>
+            <pre><code>&lt;script&gt;window.KATANA_HOST="{{ url('/') }}";&lt;/script&gt;
+&lt;script src="{{ url('/js/katana-loader.js') }}" defer&gt;&lt;/script&gt;</code></pre>
+            <p>Click <strong>Save</strong>. The popup will now appear on the Thank You page after every order.</p>
+        </div>
+
+        <h3>Method 2 — Additional Scripts (Legacy, if available)</h3>
+        <div class="step-card">
+            <p>Some Shopify stores still have this option. Go to <strong>Settings → Checkout</strong>, scroll to <strong>"Order status page"</strong>, and paste the same code into <strong>"Additional scripts"</strong>.</p>
+            <pre><code>&lt;script&gt;window.KATANA_HOST="{{ url('/') }}";&lt;/script&gt;
+&lt;script src="{{ url('/js/katana-loader.js') }}" defer&gt;&lt;/script&gt;</code></pre>
+        </div>
+
+        <h3>Important Notes</h3>
+        <div class="step-card">
+            <ul>
+                <li>Do <strong>NOT</strong> add the script to <code>theme.liquid</code> — the checkout page does not use the theme layout</li>
+                <li>Do <strong>NOT</strong> upload <code>katana-loader.js</code> as a Shopify theme asset — it must load from the KATANA server so the API calls work</li>
+                <li>The merchant's <code>.myshopify.com</code> domain must match exactly what you entered in the <a href="{{ url('/admin/merchants') }}">Merchants</a> table</li>
+            </ul>
         </div>
 
         {{-- ═══ MONITORING LEADS ═══ --}}

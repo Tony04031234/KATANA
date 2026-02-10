@@ -1,28 +1,53 @@
 /**
  * KATANA Loader — Post-Purchase Ad Injector
  *
- * This script is embedded by merchants on their Shopify "Order Status Page".
+ * This script is embedded on Shopify's Thank You / Order Status page.
  * It detects the Shopify context, fetches active campaigns from the Katana API,
  * and renders a responsive popup modal inside an iframe (to prevent CSS conflicts).
  *
- * Usage (add to Shopify > Settings > Checkout > Order status page):
+ * Installation (Modern Shopify — works on ALL plans):
+ *   1. In Shopify Admin → Online Store → Themes → Customize
+ *   2. From the page selector dropdown, choose "Checkout and accounts" → "Thank you"
+ *   3. Click "Add section" → "Custom Liquid"
+ *   4. Paste this code:
+ *
+ *   <script>window.KATANA_HOST="https://YOUR-KATANA-HOST";</script>
  *   <script src="https://YOUR-KATANA-HOST/js/katana-loader.js" defer></script>
+ *
+ * Alternative (if "Additional scripts" is still available):
+ *   Shopify Admin → Settings → Checkout → Order status page → Additional scripts
  */
 (function () {
   'use strict';
 
   // ── Configuration ──────────────────────────────────────────────────────
-  // Auto-detect the host from the script's own src attribute
-  var scripts = document.getElementsByTagName('script');
-  var currentScript = scripts[scripts.length - 1];
+  // Priority: 1) window.KATANA_HOST  2) script src auto-detect  3) data-host attr
   var KATANA_HOST = '';
-  try {
-    var src = currentScript.src || '';
-    var url = new URL(src);
-    KATANA_HOST = url.origin;
-  } catch (e) {
-    // Fallback: set manually if auto-detection fails
-    KATANA_HOST = 'https://katana-app.herokuapp.com';
+
+  // Check for explicit global override (set via <script>window.KATANA_HOST="..."</script>)
+  if (typeof window.KATANA_HOST === 'string' && window.KATANA_HOST) {
+    KATANA_HOST = window.KATANA_HOST.replace(/\/+$/, ''); // strip trailing slash
+  }
+
+  // Auto-detect from the script's own src attribute
+  if (!KATANA_HOST) {
+    try {
+      var currentScript = document.currentScript || (function () {
+        var scripts = document.getElementsByTagName('script');
+        return scripts[scripts.length - 1];
+      })();
+      if (currentScript && currentScript.getAttribute('data-host')) {
+        KATANA_HOST = currentScript.getAttribute('data-host').replace(/\/+$/, '');
+      } else if (currentScript && currentScript.src) {
+        var url = new URL(currentScript.src);
+        KATANA_HOST = url.origin;
+      }
+    } catch (e) {}
+  }
+
+  // Final fallback
+  if (!KATANA_HOST) {
+    KATANA_HOST = 'https://katana-ads-platform-fd8c16296fac.herokuapp.com';
   }
 
   var API_FETCH_AD = KATANA_HOST + '/api/v1/fetch-ad';
@@ -33,12 +58,31 @@
   var customerEmail = '';
   var orderValue = '';
 
+  // Method 1: Standard Shopify global object
   if (typeof window.Shopify !== 'undefined') {
     shopUrl = window.Shopify.shop || '';
     if (window.Shopify.checkout) {
       customerEmail = window.Shopify.checkout.email || '';
       orderValue = window.Shopify.checkout.total_price || window.Shopify.checkout.payment_due || '';
     }
+  }
+
+  // Method 2: Detect shop from the page hostname (e.g. store.myshopify.com)
+  if (!shopUrl) {
+    var hostname = window.location.hostname || '';
+    if (hostname.indexOf('.myshopify.com') !== -1) {
+      shopUrl = hostname;
+    }
+  }
+
+  // Method 3: Check for Shopify checkout data in the page (new checkout)
+  if (!customerEmail || !orderValue) {
+    try {
+      // New checkout sometimes exposes data via __st global
+      if (typeof window.__st !== 'undefined') {
+        customerEmail = customerEmail || window.__st.cid || '';
+      }
+    } catch (e) {}
   }
 
   if (!shopUrl) {
