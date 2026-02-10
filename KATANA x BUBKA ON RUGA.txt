@@ -1,0 +1,541 @@
+<!--Goes in: Settings > Checkout and accounts > Order status page-->
+<div id="popUpContainer"></div>
+<script>
+let popUpData = [
+  {
+    id: 0,
+    title: '$50 off the best-selling Bubka Move hands-free breast pump',
+    description:
+      'Bubka pumps are cordless, lightweight & easy to wear so you can pump AND... anything really!<br>With Promo Code: KATANA',
+    image:
+      'https://cdn.shopify.com/s/files/1/0495/1100/6373/files/Hands-free_Bubka_Pump.gif?v=1701835238',
+    link: 'https://tinyurl.com/yh9ftvh7',
+  }
+];
+
+let termsAndConditions = '';
+let company = 'KATANA';
+let linkText = 'Powered by ';
+
+let modal = document.getElementById('myModal');
+let index = 0;
+let slidePosition = 0;
+let slides = null;
+let modals = null;
+let mediaType = null;
+
+window.addEventListener('load', () => {
+  createModal();
+  checkDeviceType();
+  slideSetting();
+});
+
+const openModal = () => {
+  modal.style.display = 'block';
+};
+
+const removeItem = () => {
+  modals.removeChild(modals.children[index]);
+  slides = document.querySelectorAll('#popUpModal');
+};
+
+const createModal = (media) => {
+  const popUp = document.getElementById('popUpContainer');
+
+  popUpData.forEach((item) => {
+    const modal = document.createElement('div');
+    const modalContainer = document.createElement('div');
+    const prevBtnContainer = document.createElement('div');
+    const nextBtnContainer = document.createElement('div');
+    const contentContainer = document.createElement('div');
+
+    modal.id = 'popUpModal';
+    modalContainer.className = 'modal-container';
+    prevBtnContainer.className = 'button-column';
+    nextBtnContainer.className = 'button-column';
+    contentContainer.className = 'modal-column';
+    contentContainer.id = `modal-column-${item.id}`;
+
+    popUp.appendChild(modal);
+    modal.appendChild(modalContainer);
+    modalContainer.appendChild(prevBtnContainer);
+    modalContainer.appendChild(contentContainer);
+    modalContainer.appendChild(nextBtnContainer);
+
+    populateContainers(item, media);
+  });
+};
+
+const populateContainers = (item, media) => {
+  let buttonContainer;
+  const modalContentContainer = document.getElementById(
+    `modal-column-${item.id}`
+  );
+
+  const rootElement = document.createElement('div');
+  const modalHeader = document.createElement('div');
+  const modalDescription = document.createElement('div');
+  const modalFooter = document.createElement('div');
+
+  rootElement.id = `root-element`;
+  modalHeader.id = `modal-header-${item.id}`;
+  modalHeader.className = 'modal-header';
+  modalDescription.id = `root-modal-description-container-${item.id}`;
+  modalDescription.className = 'modal-content-container';
+  modalFooter.id = `modal-footer-${item.id}`;
+  modalFooter.className = 'modal-footer';
+
+  if (media === 'mobile') {
+    buttonContainer = document.createElement('div');
+    buttonContainer.id = `mobile-button-container-${item.id}`;
+    buttonContainer.className = 'button-container';
+  }
+
+  rootElement.appendChild(modalHeader);
+  media === 'mobile' && rootElement.appendChild(buttonContainer);
+  rootElement.appendChild(modalDescription);
+  rootElement.appendChild(modalFooter);
+
+  modalContentContainer.appendChild(rootElement);
+  populateContentContainers(item, media);
+};
+
+const populateContentContainers = (item, media) => {
+  let leftContentContainer = null;
+  let rightContentContainer = null;
+  const modalDescriptionContainer = document.getElementById(
+    `root-modal-description-container-${item.id}`
+  );
+  if (media === 'desktop') {
+    const colLeft = document.createElement('div');
+    const colRight = document.createElement('div');
+
+    colLeft.className = 'column modal-content';
+    colLeft.id = `left-content-${item.id}`;
+    colRight.className = 'column';
+    colRight.id = `right-content-${item.id}`;
+
+    modalDescriptionContainer.appendChild(colLeft);
+    modalDescriptionContainer.appendChild(colRight);
+
+    leftContentContainer = document.getElementById(`left-content-${item.id}`);
+    rightContentContainer = document.getElementById(`right-content-${item.id}`);
+  }
+
+  const description = document.createElement('div');
+  const actions = document.createElement('div');
+  const image = document.createElement('div');
+
+  description.id = `modal-description-container-${item.id}`;
+  description.className = 'row';
+  actions.id = `button-container-${item.id}`;
+  actions.className = 'row button-container';
+  image.id = `image-container-${item.id}`;
+  image.className = 'modal-image';
+
+  if (media === 'desktop') {
+    leftContentContainer.appendChild(description);
+    leftContentContainer.appendChild(actions);
+
+    rightContentContainer.appendChild(image);
+  } else {
+    modalDescriptionContainer.appendChild(description);
+    modalDescriptionContainer.appendChild(image);
+    modalDescriptionContainer.appendChild(actions);
+  }
+  populateModal(item, media);
+};
+
+const populateModal = (item, media) => {
+  let mobileButtonContainer;
+  //containers
+  const headerContainer = document.getElementById(`modal-header-${item.id}`);
+  const descriptionContainer = document.getElementById(
+    `modal-description-container-${item.id}`
+  );
+  const imageContainer = document.getElementById(`image-container-${item.id}`);
+  const buttonContainer = document.getElementById(
+    `button-container-${item.id}`
+  );
+
+  const modalFooter = document.getElementById(`modal-footer-${item.id}`);
+
+  //elements
+  const title = document.createElement('p');
+  const description = document.createElement('p');
+  const content = document.createElement('div');
+  const image = document.createElement('img');
+  const acceptBtn = document.createElement('button');
+  const declineBtn = document.createElement('button');
+  const footerText = document.createElement('p');
+  const textLink = document.createElement('p');
+  const footerLink = document.createElement('a');
+
+  //attributes
+  title.id = 'modal-title';
+  title.className = 'modal-text';
+  description.id = 'modal-description';
+  description.className = 'modal-text';
+  content.className = 'image-content';
+  content.id = `image-${item.id}`;
+  image.src = item.image;
+  image.className = 'image-item';
+  acceptBtn.id = 'accept-button';
+  acceptBtn.className = 'modal-buttons filled modal-text';
+  declineBtn.id = 'decline-button';
+  declineBtn.className = 'modal-buttons outlined modal-text';
+  footerText.id = `modal-footer-${item.id}`;
+  footerText.className = 'terms-conditions modal-text';
+  textLink.id = `text-link-${item.id}`;
+  textLink.className = 'modal-link';
+  footerLink.className = 'modal-link link';
+  footerLink.target = '_blank';
+  footerLink.href = 'http://getkatana.com/';
+
+  //texts
+  title.innerHTML = item.title;
+  description.innerHTML = item.description;
+  acceptBtn.innerHTML = 'Yes, please!';
+  declineBtn.innerHTML = 'No thanks.';
+
+  textLink.innerHTML = linkText;
+  footerLink.innerHTML = company;
+
+  // Add a mouseover (hover) event listener
+  acceptBtn.addEventListener('mouseover', () => {
+  acceptBtn.style.backgroundColor = '#1a631a';
+  });
+  
+  // Add a mouseout (when not hovering) event listener
+  acceptBtn.addEventListener('mouseout', () => {
+  acceptBtn.style.backgroundColor = ''; // Reset the background color
+  });
+
+  //events
+  acceptBtn.addEventListener('click', () => {
+    window.open(item.link, '_blank').focus();
+  });
+  declineBtn.addEventListener('click', removeItem);
+
+  //append
+  headerContainer.appendChild(title);
+  descriptionContainer.appendChild(description);
+  imageContainer.appendChild(content);
+  content.appendChild(image);
+  //mobileButton
+  if (media === 'mobile') {
+    mobileButtonContainer = document.getElementById(
+      `mobile-button-container-${item.id}`
+    );
+    mobileButtonContainer.appendChild(acceptBtn);
+  } else {
+    buttonContainer.appendChild(acceptBtn);
+  }
+  buttonContainer.appendChild(declineBtn);
+
+  modalFooter.appendChild(textLink);
+  modalFooter.appendChild(footerText);
+  textLink.appendChild(footerLink);
+};
+
+const showSlide = (slideIndex) => {
+  hideItems();
+  if (slides.length > 0) showItem(slideIndex);
+  index = slideIndex;
+};
+
+const hideItems = () => {
+  for (let i = 0; i < slides.length; i++) {
+    slides[i].style.display = 'none';
+  }
+};
+
+const showItem = (slide) => {
+  slides[slide].style.display = 'block';
+};
+
+const checkDeviceType = () => {
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    mediaType = 'mobile';
+  } else {
+    mediaType = 'desktop';
+  }
+  updatePopup(mediaType);
+  modifyStyle(mediaType);
+};
+
+const updatePopup = (media) => {
+  const popUps = document.querySelectorAll('#popUpModal');
+  popUps.forEach((el) => el.remove());
+  createModal(media);
+  slideSetting();
+};
+
+const slideSetting = () => {
+  slides = document.querySelectorAll('#popUpModal');
+  modals = document.querySelector('#popUpContainer');
+  if (slides.length > 0) {
+    showSlide(slidePosition);
+  }
+};
+
+const modifyStyle = (media) => {
+  const modalColumn = document.querySelectorAll('.modal-column');
+  const modalTitle = document.querySelectorAll('#modal-title');
+  const modalDescription = document.querySelectorAll('#modal-description');
+  const modalContentContainer = document.querySelectorAll(
+    '.modal-content-container'
+  );
+  const modalButtons = document.querySelectorAll('.modal-buttons');
+  const containerButtons = document.querySelectorAll('.button-container');
+  const actionButtons = document.querySelectorAll('.button-column');
+  const modalFooter = document.querySelectorAll('.modal-footer');
+  const terms = document.querySelectorAll('.terms-conditions');
+
+  let height,
+    titleSize,
+    titleHeight,
+    descriptionSize,
+    containerHeight,
+    containerColumns,
+    containerRows,
+    containerGap,
+    buttonSize,
+    buttonWidth,
+    buttonPlace,
+    buttonTop,
+    btnContainerMargin,
+    actionPosition,
+    actionTop,
+    actionPlace,
+    footerDisplay,
+    footerCol,
+    footerTop,
+    termsAlignment;
+
+  if (media === 'mobile') {
+    height = '100%';
+    titleSize = '18px';
+    titleHeight = '55px';
+    descriptionSize = '13px';
+    containerHeight = '410px';
+    containerColumns = '1fr';
+    containerRows = '20% 55% 25%';
+    containerGap = '';
+    buttonSize = '18px';
+    buttonWidth = '267px';
+    buttonPlace = '';
+    (buttonTop = ''), (btnContainerMargin = '20px 0px');
+    actionPosition = 'relative';
+    actionTop = '45%';
+    actionPlace = '';
+    footerDisplay = '';
+    footerCol = '';
+    footerTop = '10px';
+    termsAlignment = '';
+  } else {
+    height = '500px';
+    titleSize = '25px';
+    titleHeight = '90px';
+    descriptionSize = '12px';
+    containerHeight = '250px';
+    containerColumns = '1fr 1fr';
+    containerRows = '';
+    containerGap = '20px';
+    buttonSize = '15px';
+    buttonWidth = '155px';
+    buttonPlace = 'start';
+    buttonTop = '10px';
+    btnContainerMargin = '';
+    actionTop = '';
+    actionPlace = 'center';
+    footerDisplay = 'grid';
+    footerCol = '40% 60%';
+    footerTop = '15px';
+    termsAlignment = 'end';
+  }
+
+  modalColumn.forEach(({ style }) => (style.maxHeight = height));
+  modalTitle.forEach(({ style }) => {
+    style.fontSize = titleSize;
+    style.height = titleHeight;
+  });
+  modalDescription.forEach(({ style }) => (style.fontSize = descriptionSize));
+  modalContentContainer.forEach(({ style }) => {
+    style.height = containerHeight;
+    style.gridTemplateColumns = containerColumns;
+    style.gridTemplateRows = containerRows;
+    style.gridGap = containerGap;
+  });
+
+  modalButtons.forEach(({ style }) => {
+    style.fontSize = buttonSize;
+    style.maxWidth = buttonWidth;
+    style.placeSelf = buttonPlace;
+    style.marginTop = buttonTop;
+  });
+
+  containerButtons.forEach(({ style }) => {
+    style.margin = btnContainerMargin;
+  });
+
+  actionButtons.forEach(({ style }) => {
+    style.position = actionPosition;
+    style.top = actionTop;
+    style.placeSelf = actionPlace;
+  });
+
+  modalFooter.forEach(({ style }) => {
+    style.display = footerDisplay;
+    style.gridTemplateColumns = footerCol;
+    style.marginTop = footerTop;
+  });
+
+  terms.forEach(({ style }) => {
+    style.textAlignLast = termsAlignment;
+  });
+};
+
+window.addEventListener('resize', checkDeviceType);
+</script>
+<style>
+
+.right {
+  margin-right: 20px;
+  transform: rotate(-45deg);
+  -webkit-transform: rotate(-45deg);
+}
+
+.left {
+  margin-left: 20px;
+  transform: rotate(135deg);
+  -webkit-transform: rotate(135deg);
+}
+
+.previous-item,
+.next-item {
+  cursor: pointer;
+  width: auto;
+  color: black;
+  transition: 0.4s ease;
+  user-select: none;
+  align-self: center;
+}
+
+.modal-column {
+  max-width: 612px;
+  max-height: 100%;
+}
+
+.modal-container {
+  background-color: #fefefe;
+  margin: 5% auto;
+  max-width: 100%;
+  max-height: 100%;
+  transition: all 0.3s ease;
+  border: 6px solid black;
+  display: grid;
+  grid-template-columns: 5% 90% 5%;
+  padding: 10px 0px;
+}
+
+.modal-text {
+  font-family: Arial;
+  font-weight: bold;
+  font-size: 10px;
+  margin-top: 0px;
+  color: black;
+}
+
+#modal-title {
+  font-size: 18px;
+  padding: 0px;
+}
+
+#modal-description {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+}
+
+.modal-content-container {
+  display: grid;
+  width: 100%;
+  height: 250px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.modal-content {
+  display: grid;
+  grid-template-rows: 50% 50%;
+  height: 100%;
+}
+
+.text {
+  margin: 0px;
+  font-weight: bold;
+}
+
+.modal-link {
+  color: black;
+  margin: 0px;
+  font-family: Arial;
+  font-weight: bold;
+}
+
+.modal-link a {
+  text-decoration: underline;
+}
+
+.box.active .btn-modal {
+  display: none;
+}
+
+.button-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.button-column {
+  justify-self: center;
+}
+
+.modal-buttons {
+  width: 267px;
+  height: 65px;
+  border: none;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 13px;
+}
+
+.outlined {
+  color: black;
+  border: 3px solid;
+}
+
+.filled {
+  color: white;
+  background-color: #2c902c;
+}
+
+.modal-buttons:hover {
+            background-color: #9e9e9e;
+        }
+
+.modal-image {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.modal-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+</style>
