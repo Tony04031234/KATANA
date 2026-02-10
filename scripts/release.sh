@@ -10,7 +10,6 @@ php artisan migrate --force
 
 echo "Clearing and rebuilding caches..."
 php artisan config:cache
-php artisan route:cache
 php artisan view:cache
 
 echo "Publishing Filament assets..."
