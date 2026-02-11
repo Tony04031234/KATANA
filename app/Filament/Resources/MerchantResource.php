@@ -3,8 +3,10 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\MerchantResource\Pages;
+use App\Http\Controllers\Api\SnippetController;
 use App\Models\Merchant;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -85,6 +87,7 @@ class MerchantResource extends Resource
                     ]),
             ])
             ->actions([
+                self::copySnippetAction(),
                 EditAction::make(),
                 DeleteAction::make(),
             ])
@@ -93,6 +96,35 @@ class MerchantResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Build the "Copy Snippet" action used in both table rows and the edit page.
+     */
+    public static function copySnippetAction(): Action
+    {
+        return Action::make('copySnippet')
+            ->label('Copy Snippet')
+            ->icon('heroicon-o-clipboard-document')
+            ->color('info')
+            ->modalHeading('Install Snippet')
+            ->modalDescription('Copy this code and paste it into Shopify: Online Store > Themes > Customize > Checkout and accounts > Thank you > Custom Liquid')
+            ->modalContent(fn (Merchant $record) => view('filament.components.snippet-modal', [
+                'snippet' => self::generateSnippet($record),
+            ]))
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close');
+    }
+
+    /**
+     * Generate the inline snippet for a merchant.
+     */
+    public static function generateSnippet(Merchant $record): string
+    {
+        $controller = new SnippetController();
+        $katanaHost = rtrim(config('app.url'), '/');
+
+        return $controller->buildInlineScript($katanaHost, $record->shop_url);
     }
 
     public static function getRelations(): array

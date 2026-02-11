@@ -90,46 +90,66 @@
         <h2><span class="badge badge-client">Client</span> Shopify Installation</h2>
         <p>Give these instructions to each merchant (store owner) after you've added them in the admin panel.</p>
 
-        <h3>Method 1 — Theme Editor (Recommended, works on ALL Shopify plans)</h3>
+        <h3>Step 1 — Get the Install Snippet</h3>
 
         <div class="step-card">
-            <div class="step-title"><span class="step-num">1</span> Open the Theme Editor</div>
+            <div class="step-title"><span class="step-num">1</span> Copy the Snippet from the Admin Panel</div>
+            <p>Go to <strong><a href="{{ url('/admin/merchants') }}">Merchants</a></strong>, find the merchant's row, and click the <strong>"Copy Snippet"</strong> button.</p>
+            <p>This generates a <strong>self-contained inline script</strong> customized for that specific store. The entire KATANA loader is embedded inline — no external file loading required.</p>
+            <p><strong>Why inline?</strong> Shopify checkout pages enforce a strict Content Security Policy (CSP) that blocks loading external JavaScript files. The inline approach bypasses this restriction entirely.</p>
+        </div>
+
+        <h3>Step 2 — Paste into Shopify</h3>
+
+        <div class="step-card">
+            <div class="step-title"><span class="step-num">2</span> Open the Theme Editor</div>
             <p>In Shopify Admin, go to <strong>Online Store → Themes → Customize</strong></p>
         </div>
 
         <div class="step-card">
-            <div class="step-title"><span class="step-num">2</span> Navigate to the Thank You page</div>
+            <div class="step-title"><span class="step-num">3</span> Navigate to the Thank You page</div>
             <p>At the <strong>top of the editor</strong>, click the page selector dropdown (it says "Home page" by default).</p>
             <p>Select <strong>Checkout and accounts → Thank you</strong></p>
         </div>
 
         <div class="step-card">
-            <div class="step-title"><span class="step-num">3</span> Add a Custom Liquid section</div>
+            <div class="step-title"><span class="step-num">4</span> Add a Custom Liquid section</div>
             <p>In the left sidebar, click <strong>"Add section"</strong>, then choose <strong>"Custom Liquid"</strong>.</p>
         </div>
 
         <div class="step-card">
-            <div class="step-title"><span class="step-num">4</span> Paste the KATANA code</div>
-            <p>Paste this code into the Custom Liquid box:</p>
-            <pre><code>&lt;script&gt;window.KATANA_HOST="{{ url('/') }}";&lt;/script&gt;
-&lt;script src="{{ url('/js/katana-loader.js') }}" defer&gt;&lt;/script&gt;</code></pre>
+            <div class="step-title"><span class="step-num">5</span> Paste the KATANA snippet</div>
+            <p>Paste the snippet you copied in Step 1 into the Custom Liquid text box.</p>
             <p>Click <strong>Save</strong>. The popup will now appear on the Thank You page after every order.</p>
-        </div>
-
-        <h3>Method 2 — Additional Scripts (Legacy, if available)</h3>
-        <div class="step-card">
-            <p>Some Shopify stores still have this option. Go to <strong>Settings → Checkout</strong>, scroll to <strong>"Order status page"</strong>, and paste the same code into <strong>"Additional scripts"</strong>.</p>
-            <pre><code>&lt;script&gt;window.KATANA_HOST="{{ url('/') }}";&lt;/script&gt;
-&lt;script src="{{ url('/js/katana-loader.js') }}" defer&gt;&lt;/script&gt;</code></pre>
         </div>
 
         <h3>Important Notes</h3>
         <div class="step-card">
             <ul>
                 <li>Do <strong>NOT</strong> add the script to <code>theme.liquid</code> — the checkout page does not use the theme layout</li>
-                <li>Do <strong>NOT</strong> upload <code>katana-loader.js</code> as a Shopify theme asset — it must load from the KATANA server so the API calls work</li>
+                <li>Do <strong>NOT</strong> upload <code>katana-loader.js</code> as a Shopify theme asset — the script must be pasted <strong>inline</strong> to bypass Shopify's CSP</li>
+                <li>Do <strong>NOT</strong> use <code>&lt;script src="..."&gt;</code> tags — Shopify blocks external scripts on checkout pages</li>
                 <li>The merchant's <code>.myshopify.com</code> domain must match exactly what you entered in the <a href="{{ url('/admin/merchants') }}">Merchants</a> table</li>
+                <li>"Additional scripts" was deprecated by Shopify in August 2025 — use the Custom Liquid method above instead</li>
             </ul>
+        </div>
+
+        <h3>Troubleshooting</h3>
+        <div class="step-card">
+            <ul>
+                <li><strong>Popup not appearing?</strong> — Open the browser console (F12) on the Thank You page and look for errors. Common causes:
+                    <ul>
+                        <li>The merchant's <code>shop_url</code> in KATANA doesn't match the actual Shopify domain</li>
+                        <li>The merchant or campaign is set to "Inactive"</li>
+                        <li>No Placement exists linking the merchant to a campaign</li>
+                        <li>The snippet was placed on the wrong page (must be "Checkout and accounts → Thank you")</li>
+                    </ul>
+                </li>
+                <li><strong>"Content Security Policy" errors?</strong> — You're using an external <code>&lt;script src&gt;</code> instead of the inline snippet. Go to Merchants and click "Copy Snippet" to get the correct inline code.</li>
+                <li><strong>Test the API directly:</strong></li>
+            </ul>
+            <pre><code>curl "{{ url('/api/v1/fetch-ad') }}?shop_url=YOUR-STORE.myshopify.com"</code></pre>
+            <p>If this returns campaigns, the server side is working and the issue is on the Shopify side.</p>
         </div>
 
         {{-- ═══ MONITORING LEADS ═══ --}}
@@ -196,7 +216,8 @@
                 <li>✅ <strong>Add Merchant</strong> — enter the exact <code>.myshopify.com</code> domain</li>
                 <li>✅ <strong>Create Campaign</strong> — fill in title, description, image, destination link</li>
                 <li>✅ <strong>Create Placement</strong> — link the merchant to the campaign</li>
-                <li>✅ <strong>Give script to client</strong> — they paste it in Shopify checkout settings</li>
+                <li>✅ <strong>Copy inline snippet</strong> — click "Copy Snippet" on the merchant row</li>
+                <li>✅ <strong>Paste in Shopify</strong> — Custom Liquid on "Checkout → Thank you" page</li>
                 <li>✅ <strong>Monitor leads</strong> — check the Leads page and export CSV as needed</li>
             </ol>
         </div>

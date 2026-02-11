@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\FetchAdController;
 use App\Http\Controllers\Api\LogLeadController;
+use App\Http\Controllers\Api\SnippetController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,4 +23,8 @@ Route::prefix('v1')->group(function () {
     Route::post('/log-lead', LogLeadController::class)
         ->middleware('throttle:60,1')
         ->name('api.log-lead');
+
+    Route::get('/snippet', SnippetController::class)
+        ->middleware('throttle:30,1')
+        ->name('api.snippet');
 });
