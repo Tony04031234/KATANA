@@ -51,6 +51,7 @@ function KatanaOffers() {
       {
         method: "GET",
         headers: { Accept: "application/json" },
+        credentials: "omit",
       }
     )
       .then((r) => {
@@ -79,6 +80,8 @@ function KatanaOffers() {
       order_value: totalAmount?.amount || null,
     };
 
+    // Use credentials: "omit" to avoid CORS issues with cookies
+    // Use keepalive: true to ensure the request completes even if the page navigates
     fetch(`${katanaHost}/api/v1/log-lead`, {
       method: "POST",
       headers: {
@@ -86,6 +89,8 @@ function KatanaOffers() {
         Accept: "application/json",
       },
       body: JSON.stringify(payload),
+      credentials: "omit",
+      keepalive: true,
     }).catch(() => {
       // Silently fail — the redirect will still work
     });

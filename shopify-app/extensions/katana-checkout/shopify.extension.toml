@@ -1,8 +1,9 @@
-api_version = "2025-01"
+api_version = "2025-04"
 
 [[extensions]]
 name = "KATANA Post-Purchase Offers"
 handle = "katana-checkout"
+uid = "b7377528-ea5e-df34-32a6-9c68dd3175a957bb68b4"
 type = "ui_extension"
 
   [[extensions.targeting]]
