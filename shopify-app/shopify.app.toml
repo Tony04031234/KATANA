@@ -1,0 +1,16 @@
+name = "KATANA"
+client_id = ""
+application_url = "https://localhost"
+embedded = true
+
+[access_scopes]
+scopes = ""
+
+[auth]
+redirect_urls = [ "https://localhost/auth/callback" ]
+
+[webhooks]
+api_version = "2026-01"
+
+[pos]
+embedded = false

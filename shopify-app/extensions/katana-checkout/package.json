@@ -1,0 +1,10 @@
+{
+  "name": "katana-checkout",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@shopify/ui-extensions-react": "*",
+    "@shopify/ui-extensions": "*",
+    "react": "^18.2.0"
+  }
+}
