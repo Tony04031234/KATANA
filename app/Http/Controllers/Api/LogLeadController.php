@@ -18,6 +18,14 @@ class LogLeadController extends Controller
      */
     public function __invoke(Request $request): JsonResponse
     {
+        // Handle text/plain content type (sendBeacon fallback sends JSON as text/plain)
+        if (str_contains($request->header('Content-Type', ''), 'text/plain')) {
+            $json = json_decode($request->getContent(), true);
+            if (is_array($json)) {
+                $request->merge($json);
+            }
+        }
+
         $validated = $request->validate([
             'shop_url'       => 'required|string|max:255',
             'campaign_id'    => 'required|integer|exists:campaigns,id',

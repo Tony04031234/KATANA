@@ -91,7 +91,7 @@
   var fetchUrl = API_FETCH_AD + '?shop_url=' + encodeURIComponent(shopUrl);
 
   try {
-    fetch(fetchUrl, { method: 'GET', headers: { 'Accept': 'application/json' } })
+    fetch(fetchUrl, { method: 'GET', headers: { 'Accept': 'application/json' }, credentials: 'omit' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) {
         if (data.success && data.campaigns && data.campaigns.length > 0) {
@@ -201,35 +201,31 @@
     });
   }
 
-  // ── Log Lead via sendBeacon ────────────────────────────────────────────
+  // ── Log Lead & Redirect ──────────────────────────────────────────────
   function logLead(campaignId, destinationLink) {
     var payload = JSON.stringify({
       shop_url: shopUrl,
       campaign_id: campaignId,
-      customer_email: customerEmail,
+      customer_email: customerEmail || null,
       order_value: orderValue || null,
     });
 
-    var logged = false;
-
-    // Primary: sendBeacon (survives page navigation)
-    if (navigator.sendBeacon) {
-      try {
-        var blob = new Blob([payload], { type: 'application/json' });
-        logged = navigator.sendBeacon(API_LOG_LEAD, blob);
-      } catch (e) {}
-    }
-
-    // Fallback: fetch with keepalive
-    if (!logged) {
-      try {
-        fetch(API_LOG_LEAD, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: payload,
-          keepalive: true
-        });
-      } catch (e) {}
+    // Primary: fetch with credentials omitted (avoids CORS issue with cookies)
+    try {
+      fetch(API_LOG_LEAD, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: payload,
+        keepalive: true,
+        credentials: 'omit'
+      }).catch(function () {});
+    } catch (e) {
+      // Fallback: sendBeacon with text/plain (simple request, no preflight)
+      if (navigator.sendBeacon) {
+        try {
+          navigator.sendBeacon(API_LOG_LEAD, new Blob([payload], { type: 'text/plain' }));
+        } catch (e2) {}
+      }
     }
 
     // Redirect to offer
