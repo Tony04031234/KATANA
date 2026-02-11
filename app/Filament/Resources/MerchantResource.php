@@ -4,7 +4,9 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\MerchantResource\Pages;
 use App\Http\Controllers\Api\SnippetController;
+use App\Models\Lead;
 use App\Models\Merchant;
+use App\Models\Placement;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -89,7 +91,14 @@ class MerchantResource extends Resource
             ->actions([
                 self::copySnippetAction(),
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->requiresConfirmation()
+                    ->modalDescription(function (Merchant $record) {
+                        $leadCount = Lead::where('merchant_id', $record->id)->count();
+                        $placementCount = Placement::where('merchant_id', $record->id)->count();
+
+                        return "This will permanently delete {$record->shop_url} along with {$leadCount} lead(s) and {$placementCount} placement(s). This action cannot be undone.";
+                    }),
             ])
             ->bulkActions([
                 BulkActionGroup::make([

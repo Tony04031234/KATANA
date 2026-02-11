@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\Lead;
 use App\Models\Merchant;
+use App\Models\Placement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -44,11 +45,40 @@ class LogLeadController extends Controller
             ], 404);
         }
 
+        // Verify the campaign is actually assigned to this merchant via a Placement
+        $placementExists = Placement::where('merchant_id', $merchant->id)
+            ->where('campaign_id', $validated['campaign_id'])
+            ->exists();
+
+        if (! $placementExists) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Campaign not available for this merchant.',
+            ], 403);
+        }
+
+        // Duplicate lead prevention: same merchant + campaign + IP within 5 minutes
+        $ip = $request->ip();
+        $recentDuplicate = Lead::where('merchant_id', $merchant->id)
+            ->where('campaign_id', $validated['campaign_id'])
+            ->where('ip_address', $ip)
+            ->where('created_at', '>=', now()->subMinutes(5))
+            ->exists();
+
+        if ($recentDuplicate) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Lead already recorded.',
+                'lead_id' => null,
+            ], 200); // Return 200 so client doesn't treat it as error
+        }
+
         $lead = Lead::create([
             'merchant_id'    => $merchant->id,
             'campaign_id'    => $validated['campaign_id'],
             'customer_email' => $validated['customer_email'] ?? null,
             'order_value'    => $validated['order_value'] ?? null,
+            'ip_address'     => $ip,
         ]);
 
         return response()->json([

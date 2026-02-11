@@ -15,6 +15,9 @@ class RecentLeads extends BaseWidget
 
     protected static ?string $heading = 'Recent Leads';
 
+    // Auto-refresh every 10 seconds for near-real-time lead feed
+    protected ?string $pollingInterval = '10s';
+
     public function table(Table $table): Table
     {
         return $table

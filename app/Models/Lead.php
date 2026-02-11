@@ -12,6 +12,7 @@ class Lead extends Model
         'campaign_id',
         'customer_email',
         'order_value',
+        'ip_address',
     ];
 
     protected $casts = [

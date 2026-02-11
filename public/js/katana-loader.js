@@ -148,19 +148,19 @@
         h += '<div class="katana-header"><p class="katana-title">' + escHtml(c.title) + '</p></div>';
         h += '<div class="katana-mobile-accept-wrap"><button class="katana-btn katana-btn-accept" id="katana-accept">Yes, please!</button></div>';
         h += '<div class="katana-body-mobile">';
-        h += '<div class="katana-desc">' + c.description + '</div>';
-        h += '<div class="katana-img-wrap"><img class="katana-img" src="' + escAttr(c.image_url) + '" alt="' + escAttr(c.title) + '"></div>';
+        h += '<div class="katana-desc">' + sanitizeHtml(c.description) + '</div>';
+        h += '<div class="katana-img-wrap"><img class="katana-img" src="' + escAttr(c.image_url) + '" alt="' + escAttr(c.title) + '" onerror="this.parentNode.style.display=\'none\'"></div>';
         h += '<div class="katana-actions"><button class="katana-btn katana-btn-decline" id="katana-decline">No thanks.</button></div>';
         h += '</div>';
       } else {
         h += '<div class="katana-header"><p class="katana-title">' + escHtml(c.title) + '</p></div>';
         h += '<div class="katana-body-desktop"><div class="katana-left">';
-        h += '<div class="katana-desc">' + c.description + '</div>';
+        h += '<div class="katana-desc">' + sanitizeHtml(c.description) + '</div>';
         h += '<div class="katana-actions">';
         h += '<button class="katana-btn katana-btn-accept" id="katana-accept">Yes, please!</button>';
         h += '<button class="katana-btn katana-btn-decline" id="katana-decline">No thanks.</button>';
         h += '</div></div>';
-        h += '<div class="katana-right"><div class="katana-img-wrap"><img class="katana-img" src="' + escAttr(c.image_url) + '" alt="' + escAttr(c.title) + '"></div></div>';
+        h += '<div class="katana-right"><div class="katana-img-wrap"><img class="katana-img" src="' + escAttr(c.image_url) + '" alt="' + escAttr(c.title) + '" onerror="this.parentNode.style.display=\'none\'"></div></div>';
         h += '</div>';
       }
       h += '<div class="katana-footer"><span class="katana-powered">Powered by <a href="https://getkatana.com/" target="_blank" class="katana-link">KATANA</a></span></div>';
@@ -235,6 +235,46 @@
   // ── Utilities ──────────────────────────────────────────────────────────
   function escHtml(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
   function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  // Sanitize HTML — only allow safe formatting tags (defense-in-depth, server also sanitizes)
+  function sanitizeHtml(html) {
+    if (!html) return '';
+    var allowed = { P:1, BR:1, STRONG:1, B:1, EM:1, I:1, UL:1, OL:1, LI:1, A:1 };
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    sanitizeNode(tmp);
+    return tmp.innerHTML;
+  }
+  function sanitizeNode(node) {
+    var children = Array.prototype.slice.call(node.childNodes);
+    for (var i = 0; i < children.length; i++) {
+      var child = children[i];
+      if (child.nodeType === 1) { // Element
+        if (!({P:1,BR:1,STRONG:1,B:1,EM:1,I:1,UL:1,OL:1,LI:1,A:1})[child.tagName]) {
+          // Replace disallowed tag with its text content
+          var text = document.createTextNode(child.textContent || '');
+          node.replaceChild(text, child);
+        } else {
+          // Strip all attributes except href on <a> (and only allow http/https)
+          var attrs = Array.prototype.slice.call(child.attributes);
+          for (var j = 0; j < attrs.length; j++) {
+            if (child.tagName === 'A' && attrs[j].name === 'href') {
+              if (!/^https?:\/\//i.test(attrs[j].value)) {
+                child.removeAttribute('href');
+              }
+            } else {
+              child.removeAttribute(attrs[j].name);
+            }
+          }
+          if (child.tagName === 'A') {
+            child.setAttribute('target', '_blank');
+            child.setAttribute('rel', 'noopener noreferrer');
+          }
+          sanitizeNode(child);
+        }
+      }
+    }
+  }
 
   // ── Scoped CSS ─────────────────────────────────────────────────────────
   function getCSS() {

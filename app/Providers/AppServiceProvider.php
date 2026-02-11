@@ -25,6 +25,11 @@ class AppServiceProvider extends ServiceProvider
     {
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
+
+            // Safety net: ensure APP_DEBUG is never true in production
+            if (config('app.debug')) {
+                config(['app.debug' => false]);
+            }
         }
 
         $this->configureRateLimiting();

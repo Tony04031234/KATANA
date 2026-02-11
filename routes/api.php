@@ -17,11 +17,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/fetch-ad', FetchAdController::class)
-        ->middleware('throttle:60,1')
+        ->middleware('throttle:120,1')  // 120/min — called once per page load
         ->name('api.fetch-ad');
 
     Route::post('/log-lead', LogLeadController::class)
-        ->middleware('throttle:60,1')
+        ->middleware('throttle:10,1')   // 10/min per IP — one click per campaign
         ->name('api.log-lead');
 
     Route::get('/snippet', SnippetController::class)

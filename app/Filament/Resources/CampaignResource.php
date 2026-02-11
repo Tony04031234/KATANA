@@ -32,7 +32,7 @@ class CampaignResource extends Resource
             ->components([
                 Forms\Components\TextInput::make('title')
                     ->required()
-                    ->maxLength(255),
+                    ->maxLength(100),
 
                 Forms\Components\RichEditor::make('description')
                     ->required()
@@ -42,13 +42,17 @@ class CampaignResource extends Resource
                     ->label('Image URL')
                     ->url()
                     ->required()
-                    ->maxLength(2048),
+                    ->maxLength(2048)
+                    ->rules(['starts_with:https://,http://'])
+                    ->helperText('Must start with https:// or http://'),
 
                 Forms\Components\TextInput::make('destination_link')
                     ->label('Destination Link')
                     ->url()
                     ->required()
-                    ->maxLength(2048),
+                    ->maxLength(2048)
+                    ->rules(['starts_with:https://,http://'])
+                    ->helperText('Must start with https:// or http://'),
 
                 Forms\Components\TextInput::make('promo_code')
                     ->label('Promo Code')

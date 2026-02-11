@@ -7,6 +7,7 @@ use App\Models\Merchant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 class FetchAdController extends Controller
 {
@@ -48,7 +49,7 @@ class FetchAdController extends Controller
             ->map(fn ($campaign) => [
                 'id'               => $campaign->id,
                 'title'            => $campaign->title,
-                'description'      => $campaign->description,
+                'description'      => self::sanitizeHtml($campaign->description),
                 'image_url'        => $campaign->image_url,
                 'destination_link' => $campaign->destination_link,
                 'promo_code'       => $campaign->promo_code,
@@ -69,6 +70,35 @@ class FetchAdController extends Controller
         ];
 
         return $this->respond($data, 200, $callback);
+    }
+
+    /**
+     * Sanitize campaign description HTML — only allow safe formatting tags.
+     * Prevents XSS from admin-entered descriptions reaching customer browsers.
+     */
+    private static function sanitizeHtml(?string $html): string
+    {
+        if (empty($html)) {
+            return '';
+        }
+
+        // Strip all tags except safe formatting ones
+        $clean = strip_tags($html, '<p><br><strong><b><em><i><ul><ol><li><a>');
+
+        // Remove all attributes from remaining tags except href on <a>
+        // This prevents things like <a onclick="..."> or <p style="...">
+        $clean = preg_replace_callback('/<(a)\b([^>]*)>/i', function ($m) {
+            // Extract href if present, only allow http/https URLs
+            if (preg_match('/href\s*=\s*"(https?:\/\/[^"]+)"/i', $m[2], $href)) {
+                return '<a href="' . htmlspecialchars($href[1], ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer">';
+            }
+            return '<a>';
+        }, $clean);
+
+        // Strip all attributes from non-anchor tags
+        $clean = preg_replace('/<(p|br|strong|b|em|i|ul|ol|li)\b[^>]*>/i', '<$1>', $clean);
+
+        return $clean;
     }
 
     /**
