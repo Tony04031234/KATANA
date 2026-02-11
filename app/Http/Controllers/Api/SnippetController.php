@@ -139,6 +139,7 @@ function renderPopup(campaigns){
   function buildCard(c,mobile){
     var h="";
     h+='<div class="katana-modal"><div class="katana-modal-container">';
+    h+='<button class="katana-close" id="katana-close" aria-label="Close">&times;</button>';
     if(mobile){
       h+='<div class="katana-header"><p class="katana-title">'+escHtml(c.title)+'</p></div>';
       h+='<div class="katana-mobile-accept-wrap"><button class="katana-btn katana-btn-accept" id="katana-accept">Yes, please!</button></div>';
@@ -163,9 +164,15 @@ function renderPopup(campaigns){
     return h;
   }
 
+  function closePopup(){
+    overlay.remove();
+    styleEl.remove();
+  }
+
   function bindEvents(c){
     var acceptBtn=document.getElementById("katana-accept");
     var declineBtn=document.getElementById("katana-decline");
+    var closeBtn=document.getElementById("katana-close");
     if(acceptBtn){
       acceptBtn.addEventListener("click",function(){
         logLead(c.id,c.destination_link);
@@ -175,6 +182,11 @@ function renderPopup(campaigns){
       declineBtn.addEventListener("click",function(){
         index++;
         render();
+      });
+    }
+    if(closeBtn){
+      closeBtn.addEventListener("click",function(){
+        closePopup();
       });
     }
   }
@@ -219,7 +231,9 @@ function escAttr(s){return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;"
 function getCSS(){
   return "#katana-overlay{position:fixed;bottom:0;left:0;width:100%;z-index:2147483647;pointer-events:none;}"
   +"#katana-overlay .katana-modal{pointer-events:auto;max-width:680px;margin:0 auto;}"
-  +"#katana-overlay .katana-modal-container{background:#fefefe;border:6px solid #000;padding:15px 20px;margin:8px;}"
+  +"#katana-overlay .katana-modal-container{background:#fefefe;border:6px solid #000;padding:15px 20px;margin:8px;position:relative;}"
+  +"#katana-overlay .katana-close{position:absolute;top:8px;right:12px;background:none;border:none;font-size:28px;font-weight:bold;color:#000;cursor:pointer;line-height:1;padding:0 4px;z-index:1;font-family:Arial,Helvetica,sans-serif;}"
+  +"#katana-overlay .katana-close:hover{color:#666;}"
   +"#katana-overlay .katana-header{margin-bottom:10px;}"
   +"#katana-overlay .katana-title{font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:bold;color:#000;line-height:1.2;margin:0;padding:0;}"
   +"#katana-overlay .katana-desc{font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;color:#000;line-height:1.4;}"

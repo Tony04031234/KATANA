@@ -21,7 +21,7 @@ class LogLeadController extends Controller
         $validated = $request->validate([
             'shop_url'       => 'required|string|max:255',
             'campaign_id'    => 'required|integer|exists:campaigns,id',
-            'customer_email' => 'required|email|max:255',
+            'customer_email' => 'nullable|email|max:255',
             'order_value'    => 'nullable|numeric|min:0|max:9999999.99',
         ]);
 
@@ -39,7 +39,7 @@ class LogLeadController extends Controller
         $lead = Lead::create([
             'merchant_id'    => $merchant->id,
             'campaign_id'    => $validated['campaign_id'],
-            'customer_email' => $validated['customer_email'],
+            'customer_email' => $validated['customer_email'] ?? null,
             'order_value'    => $validated['order_value'] ?? null,
         ]);
 
