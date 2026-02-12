@@ -13,6 +13,7 @@ class Lead extends Model
         'customer_email',
         'order_value',
         'ip_address',
+        'click_id',
     ];
 
     protected $casts = [

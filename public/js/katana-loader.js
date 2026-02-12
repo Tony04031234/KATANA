@@ -23,6 +23,12 @@
     KATANA_HOST = window.KATANA_HOST.replace(/\/+$/, '');
   }
 
+  // Optional placement_id for remote swap (from data attribute or inline)
+  var PLACEMENT_ID = '';
+  if (typeof window.KATANA_PLACEMENT_ID !== 'undefined' && window.KATANA_PLACEMENT_ID) {
+    PLACEMENT_ID = String(window.KATANA_PLACEMENT_ID);
+  }
+
   // Auto-detect from the script's own src attribute
   if (!KATANA_HOST) {
     try {
@@ -32,7 +38,11 @@
       })();
       if (currentScript && currentScript.getAttribute('data-host')) {
         KATANA_HOST = currentScript.getAttribute('data-host').replace(/\/+$/, '');
-      } else if (currentScript && currentScript.src) {
+      }
+      if (currentScript && currentScript.getAttribute('data-placement-id')) {
+        PLACEMENT_ID = currentScript.getAttribute('data-placement-id');
+      }
+      if (!KATANA_HOST && currentScript && currentScript.src) {
         var url = new URL(currentScript.src);
         KATANA_HOST = url.origin;
       }
@@ -46,6 +56,7 @@
 
   var API_FETCH_AD = KATANA_HOST + '/api/v1/fetch-ad';
   var API_LOG_LEAD = KATANA_HOST + '/api/v1/log-lead';
+  var API_LOG_EVENT = KATANA_HOST + '/api/v1/log-event';
 
   // ── Shopify Context Detection ──────────────────────────────────────────
   var shopUrl = '';
@@ -87,8 +98,22 @@
   styleEl.textContent = getCSS();
   document.head.appendChild(styleEl);
 
-  // ── Fetch Ad Data ──────────────────────────────────────────────────────
-  var fetchUrl = API_FETCH_AD + '?shop_url=' + encodeURIComponent(shopUrl);
+  // ── Fetch Ad Data (by placement_id or shop_url) ──────────────────────────
+  var fetchUrl = PLACEMENT_ID
+    ? API_FETCH_AD + '?placement_id=' + PLACEMENT_ID
+    : API_FETCH_AD + '?shop_url=' + encodeURIComponent(shopUrl);
+
+  function logEvent(eventType, campaignId) {
+    var payload = JSON.stringify({
+      event_type: eventType,
+      campaign_id: campaignId || null,
+      placement_id: PLACEMENT_ID || null,
+      shop_url: shopUrl || null
+    });
+    try {
+      fetch(API_LOG_EVENT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: payload, credentials: 'omit' }).catch(function () {});
+    } catch (err) {}
+  }
 
   try {
     fetch(fetchUrl, { method: 'GET', headers: { 'Accept': 'application/json' }, credentials: 'omit' })
@@ -99,9 +124,11 @@
         }
       })
       .catch(function () {
+        logEvent('error', null);
         loadViaJSONP(fetchUrl);
       });
   } catch (e) {
+    logEvent('error', null);
     loadViaJSONP(fetchUrl);
   }
 
@@ -112,6 +139,8 @@
       delete window[cbName];
       if (data && data.success && data.campaigns && data.campaigns.length > 0) {
         renderPopup(data.campaigns);
+      } else {
+        logEvent('error', null);
       }
     };
     var s = document.createElement('script');
@@ -136,6 +165,7 @@
         return;
       }
       var c = campaigns[index];
+      logEvent('impression', c.id);
       overlay.innerHTML = buildCard(c, isMobile());
       bindEvents(c);
     }
@@ -179,17 +209,20 @@
       var closeBtn = document.getElementById('katana-close');
       if (acceptBtn) {
         acceptBtn.addEventListener('click', function () {
+          logEvent('yes', c.id);
           logLead(c.id, c.destination_link);
         });
       }
       if (declineBtn) {
         declineBtn.addEventListener('click', function () {
+          logEvent('no', c.id);
           index++;
           render();
         });
       }
       if (closeBtn) {
         closeBtn.addEventListener('click', function () {
+          logEvent('dismiss', c.id);
           closePopup();
         });
       }
@@ -201,7 +234,13 @@
     });
   }
 
-  // ── Log Lead & Redirect ──────────────────────────────────────────────
+  // ── Log Lead & Redirect with click_id + UTMs ─────────────────────────
+  function buildRedirectUrl(destinationLink, campaignId, clickId) {
+    if (!clickId) { return destinationLink; }
+    var sep = destinationLink.indexOf('?') >= 0 ? '&' : '?';
+    return destinationLink + sep + 'utm_source=katana&utm_medium=post_purchase&utm_campaign=' + encodeURIComponent(String(campaignId)) + '&click_id=' + encodeURIComponent(clickId);
+  }
+
   function logLead(campaignId, destinationLink) {
     var payload = JSON.stringify({
       shop_url: shopUrl,
@@ -210,26 +249,29 @@
       order_value: orderValue || null,
     });
 
-    // Primary: fetch with credentials omitted (avoids CORS issue with cookies)
     try {
       fetch(API_LOG_LEAD, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: payload,
-        keepalive: true,
         credentials: 'omit'
-      }).catch(function () {});
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          var cid = (data && data.click_id) || null;
+          window.open(buildRedirectUrl(destinationLink, campaignId, cid), '_blank');
+        })
+        .catch(function () {
+          window.open(destinationLink, '_blank');
+        });
     } catch (e) {
-      // Fallback: sendBeacon with text/plain (simple request, no preflight)
       if (navigator.sendBeacon) {
         try {
           navigator.sendBeacon(API_LOG_LEAD, new Blob([payload], { type: 'text/plain' }));
         } catch (e2) {}
       }
+      window.open(destinationLink, '_blank');
     }
-
-    // Redirect to offer
-    window.open(destinationLink, '_blank');
   }
 
   // ── Utilities ──────────────────────────────────────────────────────────

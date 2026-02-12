@@ -48,6 +48,12 @@ class MerchantResource extends Resource
                     ])
                     ->default('active')
                     ->required(),
+
+                Forms\Components\TagsInput::make('blocked_domains')
+                    ->label('Block competitor domains')
+                    ->placeholder('competitor.com')
+                    ->helperText('Advertiser destination domains to block on this store (one per line or comma-separated). Sensitive verticals are blocked by default.')
+                    ->splitKeys(['Tab', ',']),
             ]);
     }
 
@@ -127,13 +133,15 @@ class MerchantResource extends Resource
 
     /**
      * Generate the inline snippet for a merchant.
+     * Uses first placement id when available so admin can swap creatives remotely.
      */
     public static function generateSnippet(Merchant $record): string
     {
         $controller = new SnippetController();
         $katanaHost = rtrim(config('app.url'), '/');
+        $placementId = $record->placements()->orderBy('id')->value('id');
 
-        return $controller->buildInlineScript($katanaHost, $record->shop_url);
+        return $controller->buildInlineScript($katanaHost, $record->shop_url, $placementId);
     }
 
     public static function getRelations(): array

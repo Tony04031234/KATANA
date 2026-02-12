@@ -19,3 +19,9 @@ network_access = true
   type = "single_line_text_field"
   name = "KATANA API Host"
   description = "The URL of your KATANA server (e.g. https://katana-ads-platform-fd8c16296fac.herokuapp.com)"
+
+  [[extensions.settings.fields]]
+  key = "placement_id"
+  type = "single_line_text_field"
+  name = "Placement ID (optional)"
+  description = "Leave empty to use shop-based config; set to placement ID for remote swap (from Katana admin)"

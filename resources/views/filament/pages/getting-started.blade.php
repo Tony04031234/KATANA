@@ -165,6 +165,15 @@
             <p>If this returns campaigns, the server side is working and the issue is on the Shopify side.</p>
         </div>
 
+        <h3>Caching, preview limits &amp; test orders</h3>
+        <div class="step-card">
+            <ul>
+                <li><strong>Caching:</strong> The fetch-ad API sends <code>Cache-Control: no-cache</code> so config changes (e.g. swapping creatives in admin) appear on the next page load. If the theme or a CDN caches the Thank You page HTML, clear that cache after changing placements so the widget gets fresh data.</li>
+                <li><strong>Theme conflicts:</strong> If the overlay doesn’t appear or looks wrong, try disabling other checkout customizations or apps one by one to find conflicts. The widget is designed to work across themes.</li>
+                <li><strong>Preview limits:</strong> Shopify does not allow apps to load the real checkout/Thank You page in the theme editor preview. The placement will not look exactly like production there. <strong>Use a test order</strong> (complete a test purchase on the store) to verify the offer appears and leads are captured correctly.</li>
+            </ul>
+        </div>
+
         {{-- ═══ MONITORING LEADS ═══ --}}
         <h2><span class="badge badge-api">Data</span> Monitoring & Exports</h2>
 

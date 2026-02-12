@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Campaign;
 use App\Models\Lead;
 use App\Models\Merchant;
 use App\Models\Placement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class LogLeadController extends Controller
 {
@@ -67,11 +67,14 @@ class LogLeadController extends Controller
 
         if ($recentDuplicate) {
             return response()->json([
-                'success' => true,
-                'message' => 'Lead already recorded.',
-                'lead_id' => null,
+                'success'  => true,
+                'message'  => 'Lead already recorded.',
+                'lead_id'  => null,
+                'click_id' => null,
             ], 200); // Return 200 so client doesn't treat it as error
         }
+
+        $clickId = (string) Str::uuid();
 
         $lead = Lead::create([
             'merchant_id'    => $merchant->id,
@@ -79,11 +82,13 @@ class LogLeadController extends Controller
             'customer_email' => $validated['customer_email'] ?? null,
             'order_value'    => $validated['order_value'] ?? null,
             'ip_address'     => $ip,
+            'click_id'       => $clickId,
         ]);
 
         return response()->json([
-            'success' => true,
-            'lead_id' => $lead->id,
+            'success'  => true,
+            'lead_id'  => $lead->id,
+            'click_id' => $clickId,
         ], 201);
     }
 }

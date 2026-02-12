@@ -11,16 +11,27 @@ class LeadExporter extends Exporter
 {
     protected static ?string $model = Lead::class;
 
+    /**
+     * Klaviyo-friendly columns per MVP spec.
+     */
     public static function getColumns(): array
     {
         return [
-            ExportColumn::make('id')->label('ID'),
-            ExportColumn::make('merchant.shop_url')->label('Merchant'),
-            ExportColumn::make('campaign.title')->label('Campaign'),
-            ExportColumn::make('customer_email')->label('Email'),
-            ExportColumn::make('order_value')->label('Order Value'),
-            ExportColumn::make('created_at')->label('Captured At'),
+            ExportColumn::make('campaign.title')->label('campaign_name'),
+            ExportColumn::make('merchant.shop_url')->label('merchant_a_name'),
+            ExportColumn::make('campaign.title')->label('merchant_b_name'), // advertiser offer name
+            ExportColumn::make('customer_email')->label('customer_email'),
+            ExportColumn::make('created_at')->label('click_timestamp')->dateTime(),
+            ExportColumn::make('action_type')->label('action_type')->state(fn () => 'yes'), // all leads are "yes" clicks
+            ExportColumn::make('campaign_id')->label('creative_id'),
+            ExportColumn::make('click_id')->label('click_id'),
         ];
+    }
+
+    public function getFileName(Export $export): string
+    {
+        $dateRange = now()->format('Y-m-d_His');
+        return "katana_leads_export_{$dateRange}.csv";
     }
 
     public static function getCompletedNotificationBody(Export $export): string

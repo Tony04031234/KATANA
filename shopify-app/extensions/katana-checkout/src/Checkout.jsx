@@ -60,6 +60,9 @@ function KatanaOffers() {
     settings.katana_host ||
     "https://katana-ads-platform-fd8c16296fac.herokuapp.com";
 
+  // Optional placement_id for remote swap; when set, fetch-ad uses placement_id instead of shop_url
+  const placementId = settings.placement_id?.trim() || null;
+
   // Shop's myshopify domain (e.g. "tuan-nguyen-126.myshopify.com")
   const shopUrl = shop.myshopifyDomain;
 
@@ -75,7 +78,9 @@ function KatanaOffers() {
       return;
     }
 
-    const fetchUrl = `${katanaHost}/api/v1/fetch-ad?shop_url=${encodeURIComponent(shopUrl)}`;
+    const fetchUrl = placementId
+      ? `${katanaHost}/api/v1/fetch-ad?placement_id=${encodeURIComponent(placementId)}`
+      : `${katanaHost}/api/v1/fetch-ad?shop_url=${encodeURIComponent(shopUrl)}`;
 
     function doFetch(isRetry) {
       fetch(fetchUrl, {
@@ -94,8 +99,15 @@ function KatanaOffers() {
           setLoading(false);
         })
         .catch(() => {
+          if (isRetry) {
+            fetch(`${katanaHost}/api/v1/log-event`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify({ event_type: "error", shop_url: shopUrl || null }),
+              credentials: "omit",
+            }).catch(() => {});
+          }
           if (!isRetry) {
-            // Single retry after 2 seconds
             setTimeout(() => doFetch(true), 2000);
           } else {
             setLoading(false);
@@ -104,9 +116,16 @@ function KatanaOffers() {
     }
 
     doFetch(false);
-  }, [shopUrl, katanaHost]);
+  }, [shopUrl, katanaHost, placementId]);
 
-  // Log a lead to the KATANA API
+  // Build redirect URL with click_id + UTMs
+  function buildRedirectUrl(destinationLink, campaignId, clickId) {
+    if (!clickId) return destinationLink;
+    const sep = destinationLink.indexOf("?") >= 0 ? "&" : "?";
+    return `${destinationLink}${sep}utm_source=katana&utm_medium=post_purchase&utm_campaign=${encodeURIComponent(String(campaignId))}&click_id=${encodeURIComponent(clickId)}`;
+  }
+
+  // Log a lead to the KATANA API; returns promise resolving to click_id or null
   function logLead(campaign) {
     const payload = {
       shop_url: shopUrl,
@@ -115,9 +134,7 @@ function KatanaOffers() {
       order_value: totalAmount?.amount || null,
     };
 
-    // Use credentials: "omit" to avoid CORS issues with cookies
-    // Use keepalive: true to ensure the request completes even if the page navigates
-    fetch(`${katanaHost}/api/v1/log-lead`, {
+    return fetch(`${katanaHost}/api/v1/log-lead`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -126,22 +143,51 @@ function KatanaOffers() {
       body: JSON.stringify(payload),
       credentials: "omit",
       keepalive: true,
-    }).catch(() => {
-      // Silently fail — the redirect will still work
+    })
+      .then((r) => r.json())
+      .then((data) => (data && data.click_id) || null)
+      .catch(() => null);
+  }
+
+  // Handle "Yes, please!" click: log event, log lead, then open destination with click_id + UTMs
+  function handleAccept(campaign) {
+    logEvent("yes", campaign.id);
+    logLead(campaign).then((clickId) => {
+      const url = buildRedirectUrl(campaign.destination_link, campaign.id, clickId);
+      if (typeof window !== "undefined" && window.open) {
+        window.open(url, "_blank");
+      }
     });
   }
 
-  // Handle "Yes, please!" click
-  function handleAccept(campaign) {
-    logLead(campaign);
-    // Note: The extension can't directly open URLs.
-    // The Link component will handle navigation.
+  // Log widget event (impression, yes, no, dismiss, error)
+  function logEvent(eventType, campaignId) {
+    const payload = {
+      event_type: eventType,
+      campaign_id: campaignId ?? null,
+      placement_id: placementId || null,
+      shop_url: shopUrl || null,
+    };
+    fetch(`${katanaHost}/api/v1/log-event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+      credentials: "omit",
+    }).catch(() => {});
   }
 
   // Handle "No thanks." click — move to next campaign or hide
   function handleDecline() {
+    if (campaigns[index]) logEvent("no", campaigns[index].id);
     setIndex((i) => i + 1);
   }
+
+  // Log impression when a campaign is shown
+  useEffect(() => {
+    if (campaigns.length && index < campaigns.length && campaigns[index]) {
+      logEvent("impression", campaigns[index].id);
+    }
+  }, [index, campaigns]);
 
   // Show loading spinner while fetching campaigns
   if (loading) {
@@ -181,8 +227,6 @@ function KatanaOffers() {
               kind="primary"
               appearance="base"
               onPress={() => handleAccept(campaign)}
-              to={campaign.destination_link}
-              external={true}
             >
               Yes, please!
             </Button>

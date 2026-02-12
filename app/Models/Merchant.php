@@ -11,10 +11,12 @@ class Merchant extends Model
     protected $fillable = [
         'shop_url',
         'status',
+        'blocked_domains',
     ];
 
     protected $casts = [
-        'status' => 'string',
+        'status'          => 'string',
+        'blocked_domains' => 'array',
     ];
 
     public function placements(): HasMany

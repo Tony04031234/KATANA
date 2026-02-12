@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Merchant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -13,9 +14,7 @@ class SnippetController extends Controller
      *
      * Returns a fully self-contained inline <script> block that merchants
      * paste into Shopify's Custom Liquid section on the Thank You page.
-     *
-     * This bypasses Shopify's Content Security Policy which blocks external
-     * script sources on checkout pages.
+     * Uses placement_id when the merchant has at least one placement (remote swap).
      */
     public function __invoke(Request $request): Response
     {
@@ -26,8 +25,9 @@ class SnippetController extends Controller
         $shopUrl = e($request->query('shop_url'));
         $katanaHost = rtrim(config('app.url'), '/');
 
-        // Build the inline script
-        $script = $this->buildInlineScript($katanaHost, $shopUrl);
+        $placementId = Merchant::where('shop_url', $shopUrl)->first()?->placements()->orderBy('id')->value('id');
+
+        $script = $this->buildInlineScript($katanaHost, $shopUrl, $placementId);
 
         return response($script, 200)
             ->header('Content-Type', 'text/html; charset=UTF-8')
@@ -37,9 +37,9 @@ class SnippetController extends Controller
     /**
      * Generate the complete self-contained inline script block.
      */
-    public function buildInlineScript(string $katanaHost, string $shopUrl): string
+    public function buildInlineScript(string $katanaHost, string $shopUrl, ?int $placementId = null): string
     {
-        $js = $this->getInlineJS($katanaHost, $shopUrl);
+        $js = $this->getInlineJS($katanaHost, $shopUrl, $placementId);
 
         return '<script>' . "\n" . $js . "\n" . '</script>';
     }
@@ -48,19 +48,21 @@ class SnippetController extends Controller
      * Return just the raw JavaScript (no <script> tags).
      * Used by both the API endpoint and the admin "Copy Snippet" feature.
      */
-    public function getInlineJS(string $katanaHost, string $shopUrl): string
+    public function getInlineJS(string $katanaHost, string $shopUrl, ?int $placementId = null): string
     {
-        // Escape values for safe embedding in JS
         $safeHost = addslashes($katanaHost);
         $safeShopUrl = addslashes($shopUrl);
+        $safePlacementId = $placementId !== null ? (string) $placementId : '';
 
         return <<<JAVASCRIPT
 (function(){
 "use strict";
 var KATANA_HOST="{$safeHost}";
 var SHOP_URL="{$safeShopUrl}";
+var PLACEMENT_ID="{$safePlacementId}";
 var API_FETCH_AD=KATANA_HOST+"/api/v1/fetch-ad";
 var API_LOG_LEAD=KATANA_HOST+"/api/v1/log-lead";
+var API_LOG_EVENT=KATANA_HOST+"/api/v1/log-event";
 var customerEmail="";
 var orderValue="";
 
@@ -82,8 +84,20 @@ var styleEl=document.createElement("style");
 styleEl.textContent=getCSS();
 document.head.appendChild(styleEl);
 
-/* ── Fetch campaign data ───────────────────────────────────── */
-var fetchUrl=API_FETCH_AD+"?shop_url="+encodeURIComponent(SHOP_URL);
+/* ── Fetch campaign data (by placement_id or shop_url) ───────── */
+var fetchUrl=PLACEMENT_ID?API_FETCH_AD+"?placement_id="+PLACEMENT_ID:API_FETCH_AD+"?shop_url="+encodeURIComponent(SHOP_URL);
+
+function logEvent(eventType,campaignId){
+  var payload=JSON.stringify({
+    event_type:eventType,
+    campaign_id:campaignId||null,
+    placement_id:PLACEMENT_ID||null,
+    shop_url:SHOP_URL||null
+  });
+  try{
+    fetch(API_LOG_EVENT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:payload,credentials:"omit"}).catch(function(){});
+  }catch(e){}
+}
 
 // Try fetch() first, fall back to JSONP if blocked by CSP connect-src
 try{
@@ -95,9 +109,11 @@ try{
       }
     })
     .catch(function(){
+      logEvent("error",null);
       loadViaJSONP(fetchUrl);
     });
 }catch(e){
+  logEvent("error",null);
   loadViaJSONP(fetchUrl);
 }
 
@@ -108,6 +124,8 @@ function loadViaJSONP(url){
     delete window[cbName];
     if(data&&data.success&&data.campaigns&&data.campaigns.length>0){
       renderPopup(data.campaigns);
+    }else{
+      logEvent("error",null);
     }
   };
   var s=document.createElement("script");
@@ -132,6 +150,7 @@ function renderPopup(campaigns){
       return;
     }
     var c=campaigns[index];
+    logEvent("impression",c.id);
     overlay.innerHTML=buildCard(c,isMobile());
     bindEvents(c);
   }
@@ -175,17 +194,20 @@ function renderPopup(campaigns){
     var closeBtn=document.getElementById("katana-close");
     if(acceptBtn){
       acceptBtn.addEventListener("click",function(){
+        logEvent("yes",c.id);
         logLead(c.id,c.destination_link);
       });
     }
     if(declineBtn){
       declineBtn.addEventListener("click",function(){
+        logEvent("no",c.id);
         index++;
         render();
       });
     }
     if(closeBtn){
       closeBtn.addEventListener("click",function(){
+        logEvent("dismiss",c.id);
         closePopup();
       });
     }
@@ -197,7 +219,12 @@ function renderPopup(campaigns){
   });
 }
 
-/* ── Log lead & redirect ───────────────────────────────────── */
+/* ── Log lead & redirect with click_id + UTMs ────────────────── */
+function buildRedirectUrl(destinationLink,campaignId,clickId){
+  if(!clickId){return destinationLink;}
+  var u=destinationLink.indexOf("?")>=0?"&":"?";
+  return destinationLink+u+"utm_source=katana&utm_medium=post_purchase&utm_campaign="+encodeURIComponent(String(campaignId))+"&click_id="+encodeURIComponent(clickId);
+}
 function logLead(campaignId,destinationLink){
   var payload=JSON.stringify({
     shop_url:SHOP_URL,
@@ -205,17 +232,22 @@ function logLead(campaignId,destinationLink){
     customer_email:customerEmail||null,
     order_value:orderValue||null
   });
-  // Primary: fetch with credentials omitted (avoids CORS preflight issues with cookies)
   try{
-    fetch(API_LOG_LEAD,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:payload,keepalive:true,credentials:"omit"}).catch(function(){});
+    fetch(API_LOG_LEAD,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:payload,credentials:"omit"})
+      .then(function(r){return r.json();})
+      .then(function(data){
+        var cid=(data&&data.click_id)||null;
+        window.open(buildRedirectUrl(destinationLink,campaignId,cid),"_blank");
+      })
+      .catch(function(){
+        window.open(destinationLink,"_blank");
+      });
   }catch(e){
-    // Fallback: sendBeacon with text/plain (simple request, no preflight)
     if(navigator.sendBeacon){
       try{navigator.sendBeacon(API_LOG_LEAD,new Blob([payload],{type:"text/plain"}));}catch(e2){}
     }
+    window.open(destinationLink,"_blank");
   }
-  // Redirect to offer
-  window.open(destinationLink,"_blank");
 }
 
 /* ── Utilities ─────────────────────────────────────────────── */
