@@ -41,7 +41,8 @@ class PlacementResource extends Resource
                     ->required(),
 
                 Forms\Components\Select::make('campaign_id')
-                    ->label('Campaign')
+                    ->label('Creative 1 (Campaign)')
+                    ->helperText('First offer shown. Add Creative 2 & 3 below for "No thanks" fallback.')
                     ->options(Campaign::where('is_active', true)->pluck('title', 'id'))
                     ->searchable()
                     ->required(),
@@ -84,7 +85,9 @@ class PlacementResource extends Resource
 
     public static function getRelations(): array
     {
-        return [];
+        return [
+            RelationManagers\PlacementCreativesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

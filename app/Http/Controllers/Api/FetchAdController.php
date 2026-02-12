@@ -63,12 +63,12 @@ class FetchAdController extends Controller
     }
 
     /**
-     * Get up to 3 campaigns for the placement (fallback chain: show #1 → No → #2 → No → #3 → dismiss).
-     * Returns the requested placement's campaign first, then the next 2 from the same merchant by placement id.
+     * Get up to 3 campaigns for this placement (fallback: creative #1 → No → #2 → No → #3 → dismiss).
+     * Creative 1 = placement.campaign_id; creatives 2 & 3 = placement_creatives (assigned in admin).
      */
     private function getCampaignsByPlacementId(int $placementId): \Illuminate\Support\Collection|null
     {
-        $placement = Placement::with('campaign')
+        $placement = Placement::with(['campaign', 'placementCreatives.campaign'])
             ->whereHas('campaign', fn ($q) => $q->where('is_active', true))
             ->whereHas('merchant', fn ($q) => $q->where('status', 'active'))
             ->find($placementId);
@@ -79,23 +79,11 @@ class FetchAdController extends Controller
 
         $merchant = $placement->merchant;
 
-        // All active placements for this merchant (ordered by id), so "No thanks" can slide to next creative
-        $placements = $merchant->placements()
-            ->with('campaign')
-            ->whereHas('campaign', fn ($q) => $q->where('is_active', true))
-            ->orderBy('id')
-            ->get();
-
-        $startIndex = $placements->search(fn ($p) => (int) $p->id === $placementId);
-        if ($startIndex === false) {
-            $startIndex = 0;
-        }
-
-        $campaigns = $placements
-            ->slice($startIndex)
+        // Creative 1 = placement.campaign_id; creatives 2 & 3 = placement_creatives (assigned in admin)
+        $campaigns = collect([$placement->campaign])
+            ->merge($placement->placementCreatives->pluck('campaign'))
             ->take(self::MAX_CREATIVES_PER_PLACEMENT)
-            ->pluck('campaign')
-            ->filter(fn ($c) => ! $this->isDomainBlocked($c->destination_link ?? '', $merchant))
+            ->filter(fn ($c) => $c && ! $this->isDomainBlocked($c->destination_link ?? '', $merchant))
             ->map(fn ($c) => $this->formatCampaign($c))
             ->values();
 
