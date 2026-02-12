@@ -33,4 +33,13 @@ class LeadExporter extends Exporter
 
         return $body;
     }
+
+    /**
+     * Use sync connection so export runs in the same request.
+     * This allows CSV download to work on Heroku without a queue worker.
+     */
+    public function getJobConnection(): ?string
+    {
+        return 'sync';
+    }
 }
