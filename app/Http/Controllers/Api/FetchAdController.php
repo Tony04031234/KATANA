@@ -63,7 +63,8 @@ class FetchAdController extends Controller
     }
 
     /**
-     * Get campaigns for a single placement (1 campaign per placement in current schema; cap 3).
+     * Get up to 3 campaigns for the placement (fallback chain: show #1 → No → #2 → No → #3 → dismiss).
+     * Returns the requested placement's campaign first, then the next 2 from the same merchant by placement id.
      */
     private function getCampaignsByPlacementId(int $placementId): \Illuminate\Support\Collection|null
     {
@@ -77,14 +78,28 @@ class FetchAdController extends Controller
         }
 
         $merchant = $placement->merchant;
-        $campaign = $placement->campaign;
-        if ($this->isDomainBlocked($campaign->destination_link ?? '', $merchant)) {
-            return collect();
+
+        // All active placements for this merchant (ordered by id), so "No thanks" can slide to next creative
+        $placements = $merchant->placements()
+            ->with('campaign')
+            ->whereHas('campaign', fn ($q) => $q->where('is_active', true))
+            ->orderBy('id')
+            ->get();
+
+        $startIndex = $placements->search(fn ($p) => (int) $p->id === $placementId);
+        if ($startIndex === false) {
+            $startIndex = 0;
         }
 
-        return collect([$campaign])
+        $campaigns = $placements
+            ->slice($startIndex)
             ->take(self::MAX_CREATIVES_PER_PLACEMENT)
-            ->map(fn ($c) => $this->formatCampaign($c));
+            ->pluck('campaign')
+            ->filter(fn ($c) => ! $this->isDomainBlocked($c->destination_link ?? '', $merchant))
+            ->map(fn ($c) => $this->formatCampaign($c))
+            ->values();
+
+        return $campaigns;
     }
 
     /**
